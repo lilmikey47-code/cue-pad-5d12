@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Kyoto song cues</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=DM+Sans:wght@400;600&display=swap">
+<style>
+/* VOICE: a field tool for a shoot day: fast, big, outdoor-readable.
+   IDEA: a DJ cue pad (Lebo is a DJ): twelve pads, one per reel, tap to fire the part of the song.
+   PICTURE: the pads themselves, each wearing its reel's mock-up, with a live transport bar on top.
+   COLOUR and TYPE: the deck's palette, ink pads on paper with a vermilion "live" state; Shippori Mincho titles, DM Sans for times.
+   LAYOUT: sticky transport on top, 3-column pad grid on iPad, 2 on a phone. */
+:root{color-scheme:light dark;--bg:light-dark(#F3EEE4,#14120F);--ink:light-dark(#1C1A17,#F3EEE4);--soft:light-dark(#4A453E,#BFB6A6);--panel:light-dark(#E6DECF,#221F1A);--verm:#B8382A;--pad:#1C1A17}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'DM Sans',Arial,sans-serif;overflow-x:clip}
+h1{font:800 clamp(32px,5vw,48px)/1.05 'Shippori Mincho',Georgia,serif;margin:0}
+.top{padding:24px max(4vw,16px) 8px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.top p{margin:6px 0 0;color:var(--soft)}
+.toggles{display:flex;gap:10px;flex-wrap:wrap}
+.tg{min-height:44px;padding:0 16px;border-radius:22px;border:2px solid var(--ink);background:transparent;color:var(--ink);font:600 16px 'DM Sans',sans-serif;cursor:pointer}
+.tg[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg{display:flex;flex-wrap:wrap;gap:10px;width:100%}
+.wh{border-color:var(--verm);color:var(--verm)}
+.tg:focus-visible,.pad:focus-visible,.stop:focus-visible{outline:3px solid var(--verm);outline-offset:3px}
+.bar{position:sticky;top:0;z-index:5;background:var(--panel);padding:14px max(4vw,16px);display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;border-bottom:1px solid light-dark(#D4CBBA,#33302A)}
+.stop{width:56px;height:56px;border-radius:50%;border:0;background:var(--verm);color:#fff;font-size:22px;cursor:pointer}
+.now b{font:800 22px/1.2 'Shippori Mincho',Georgia,serif;display:block}
+.now span{color:var(--soft);font-size:15px}
+.clock{font:600 32px/1 'DM Sans',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.prog{grid-column:1/-1;position:relative;height:14px;border-radius:7px;background:light-dark(#D4CBBA,#3A362F);overflow:hidden}
+.prog i{position:absolute;inset:0 auto 0 0;background:var(--ink);width:0}
+.prog em{position:absolute;top:0;bottom:0;width:3px;background:var(--verm)}
+.state{font-weight:600;color:var(--verm)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:18px max(4vw,16px) 40px}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.clock{font-size:24px}}
+.pad{position:relative;aspect-ratio:3/4;border:0;border-radius:14px;overflow:hidden;padding:0;background:var(--pad);color:#F3EEE4;text-align:left;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.pad img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.72;transition:opacity .2s}
+.pad::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,18,15,.0) 35%,rgba(20,18,15,.88))}
+.pad .t{position:absolute;left:14px;right:14px;bottom:12px;z-index:1}
+.pad .n{font:600 15px 'DM Sans',sans-serif;opacity:.85}
+.pad .h{display:block;font:800 clamp(19px,2.4vw,24px)/1.15 'Shippori Mincho',Georgia,serif}
+.pad .s{font:600 15px 'DM Sans',sans-serif;opacity:.9}
+.pad .d3{position:absolute;top:10px;left:10px;z-index:1;background:var(--verm);color:#fff;font:600 13px 'DM Sans',sans-serif;padding:3px 8px;border-radius:6px}
+.pad .ic{position:absolute;top:10px;right:10px;z-index:1;width:44px;height:44px;border-radius:50%;background:rgba(243,238,228,.92);color:#1C1A17;display:grid;place-items:center;font-size:18px}
+.pad.cue{outline:4px solid var(--ink);outline-offset:2px}
+.pad.live{outline:5px solid var(--verm);outline-offset:2px}
+.pad.live img{opacity:1}
+.foot{padding:0 max(4vw,16px) 40px;color:var(--soft);font-size:14px}
+.lock{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;place-items:center;padding:24px}.lock[hidden]{display:none}
+.lock form{max-width:440px;width:100%;display:grid;gap:14px}.lock h2{font:800 34px/1.1 'Shippori Mincho',Georgia,serif;margin:0}.lock p{margin:0;color:var(--soft)}
+.lock input{min-height:56px;font:600 20px 'DM Sans',sans-serif;padding:0 16px;border-radius:12px;border:2px solid var(--ink);background:transparent;color:var(--ink)}
+.lock #lmsg{color:var(--verm);font-weight:600;min-height:24px}.load{margin:0;padding:8px max(4vw,16px);font-weight:600;color:var(--verm)}.pad.wait{opacity:.45}
+@media (prefers-reduced-motion:reduce){.pad img{transition:none}}
+</style>
+</head>
+<body>
+<div class="lock" id="lock"><form id="lf"><h2>Kyoto · song cues</h2><p>Type the passcode to load the songs onto this iPad.</p><input id="pw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Passcode" aria-label="Passcode"><button class="tg" type="submit">Unlock</button><p id="lmsg" aria-live="polite"></p></form></div>
+<header class="top">
+  <div><h1>Kyoto · song cues</h1><p>Prido × Lebo at Walkden Gardens. Tap a reel to play its part of the song; choose below whether it loops, stops or plays on.</p></div>
+  <div class="toggles">
+    <button class="tg" id="ci" aria-pressed="true">4-bar count-in</button>
+  </div>
+  <div class="seg" role="group" aria-label="When it plays">
+    <button class="tg" data-mode="once" aria-pressed="false">Section once</button>
+    <button class="tg" data-mode="loop" aria-pressed="true">Loop section</button>
+    <button class="tg" data-mode="end" aria-pressed="false">Play to the end</button>
+    <button class="tg" data-mode="whole" aria-pressed="false">Whole song on loop</button>
+    <button class="tg wh" id="wh">▶ Whole song from 0:00</button>
+  </div>
+</header>
+<p class="load" id="ld" aria-live="polite"></p>
+<div class="bar" aria-live="polite">
+  <button class="stop" id="st" aria-label="Stop">■</button>
+  <div class="now"><b id="nt">Pick a reel</b><span id="ns">Each clip starts 4 bars early so the artists can come in on time.</span></div>
+  <div class="clock" id="ck">0:00</div>
+  <div class="prog"><i id="pf"></i><em id="pm" style="left:0"></em></div>
+</div>
+<main class="grid" id="g"></main>
+<p class="foot">“Kyoto” by Prido and Lebo, final master. Every reel plays its own file straight through, so nothing skips. Connect the iPad to the speaker by Bluetooth, then tap a pad. Clips are for playback on set only.</p>
+<audio id="au" preload="none" playsinline></audio>
+<script>
+{
+const R=[
+ ['r01','01','Welcome to Kyoto',30,51,'the hook',1],['r02','02','The bloom tunnel',228,255,'bridge into the drop',1],
+ ['r03','03','Koi in the stone river',202,228,'the bridge, bass out',1],['r04','04','Clone chant',158,173,'the chant',0],
+ ['r05','05','Freeze',150,165,'release on the slam',0],['r06','06','Walk on the sky',128,144,'second hook',0],
+ ['r07','07','Three of me',106,126,'the verse',0],['r08','08','Jacket over the lens',55,70,'hook into the log drum',0],
+ ['r09','09','Garden rooms',65,89,'first groove',0],['r10','10','Pass the headphones',255,279,'the drop returns',0],
+ ['r11','11','Lebo runs the edit',280,310,'the instrumental',0],['r12','12','Through the mirror',89,106,'verse opens',0]
+].map(([id,n,t,a,b,p,d3])=>({id,n,t,a,b,p,d3,off:Math.min(7.8,a)}));
+const BEAT=60/123;
+const $=s=>document.getElementById(s);
+const fmt=x=>{x=Math.max(0,x);return Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0')};
+const g=$('g'), au=$('au');
+g.innerHTML=R.map(r=>`<button class="pad" id="p-${r.id}" data-id="${r.id}" aria-label="Play reel ${r.n}, ${r.t}, ${fmt(r.a)} to ${fmt(r.b)}">
+ <img src="img/${r.id}.jpg" alt="" loading="lazy">${r.d3?'<span class="d3">3D shot</span>':''}<span class="ic" aria-hidden="true">▶</span>
+ <span class="t"><span class="n">Reel ${r.n}</span><span class="h">${r.t}</span><span class="s">${fmt(r.a)}–${fmt(r.b)} · ${r.p}</span></span></button>`).join('');
+/* songs arrive scrambled; the passcode unlocks them in the browser and they stay in memory */
+const SALT='kyoto-walkden-2026',ITER=200000,URLS={},te=new TextEncoder();let KEY=null;
+async function derive(p){const b=await crypto.subtle.importKey('raw',te.encode(p),{name:'PBKDF2'},false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:te.encode(SALT),iterations:ITER,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['decrypt'])}
+async function grab(n){const r=await fetch('enc/'+n+'.bin');if(!r.ok)throw new Error('HTTP '+r.status);const u=new Uint8Array(await r.arrayBuffer());
+  return crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},KEY,u.slice(12))}
+function padState(){for(const r of R)$('p-'+r.id).classList.toggle('wait',!URLS[r.id+(countIn?'':'_go')])}
+async function unlock(p){$('lmsg').textContent='Checking…';
+  try{KEY=await derive(p);if(new TextDecoder().decode(await grab('check'))!=='ok')throw new Error('bad')}
+  catch(e){KEY=null;$('lmsg').textContent=String(e&&e.message).indexOf('HTTP')===0||e instanceof TypeError?'Could not reach the songs. Check your signal and try again.':'That passcode is not right.';return}
+  try{localStorage.setItem('kyopass',p)}catch(e){}
+  $('lock').hidden=true;loadAll()}
+async function loadAll(){const q=R.map(r=>r.id).concat(['full'],R.map(r=>r.id+'_go')),total=q.length;let done=0;
+  const show=()=>{$('ld').textContent=done<total?'Loading songs onto the iPad: '+done+' of '+total+'. Keep this page open.':'All songs loaded. They keep playing even if your signal drops.'};show();
+  async function worker(){while(q.length){const n=q.shift();
+    for(let a=0;a<4&&!URLS[n];a++){try{URLS[n]=URL.createObjectURL(new Blob([await grab(n)],{type:'audio/mpeg'}))}catch(e){await new Promise(r=>setTimeout(r,2000))}}
+    done++;show();padState();if(location.hash.slice(1)===n&&!cur)fromHash()}}
+  await Promise.all([worker(),worker()])}
+$('lf').addEventListener('submit',e=>{e.preventDefault();unlock($('pw').value.trim().toLowerCase())});
+let cur=null, countIn=true, mode='loop', whole=false, fs=0, lastT=0;
+const SONG=351.1, TAIL=2;
+/* No seeking, ever. Each reel plays its own file that starts at its count-in (or right on the
+   section) and runs to the end of the song. Section once / Loop section stop or go back to the
+   file's 0:00 two seconds after the section ends; Play to the end just keeps going. */
+const byId=id=>R.find(r=>r.id===id);
+const ciKey=()=>countIn?'1':'0';
+function mark(){for(const r of R){const el=$('p-'+r.id),on=!whole&&cur===r;el.classList.toggle('live',on&&!au.paused);el.classList.toggle('cue',on&&au.paused);el.querySelector('.ic').textContent=(on&&!au.paused)?'❚❚':'▶'}}
+function title(r){$('nt').textContent=r?'Reel '+r.n+' · '+r.t:'Whole song'}
+function load(r){const k=r.id+(countIn?'':'_go');if(!URLS[k]){$('ns').textContent='Reel '+r.n+' is still loading. Try again in a moment.';return false}
+  cur=r;whole=false;au.loop=false;fs=countIn?r.a-r.off:r.a;lastT=fs;au.dataset.id=r.id;au.dataset.ci=ciKey();au.dataset.key=k;au.src=URLS[k];return true}
+function loadWhole(){if(!URLS.full){$('ns').textContent='The whole song is still loading.';return false}
+  whole=true;au.loop=mode==='whole';fs=0;lastT=0;au.dataset.id='full';au.dataset.ci='';au.dataset.key='full';au.src=URLS.full;return true}
+let wl=null;async function wake(){try{if(!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+function go(){au.play().then(wake).catch(()=>{$('ns').textContent='Tap the pad again to start the audio.'});mark()}
+function rewind(){try{au.currentTime=0}catch(e){}lastT=fs}
+function play(r){
+  if(whole||au.dataset.id!==r.id||au.dataset.ci!==ciKey()){if(!load(r))return}
+  else if(au.ended)rewind();
+  else lastT=fs+au.currentTime;
+  title(r);go()}
+g.addEventListener('click',e=>{const b=e.target.closest('.pad');if(!b)return;const r=byId(b.dataset.id);
+  if(!whole&&cur===r&&!au.paused){au.pause()}else{play(r)};mark()});
+$('wh').addEventListener('click',()=>{if(!URLS.full){$('ns').textContent='The whole song is still loading.';return}setMode('whole');au.pause();cur=null;title(null);loadWhole();go()});
+$('st').addEventListener('click',()=>{au.pause();rewind();mark()});
+$('ci').addEventListener('click',e=>{countIn=!countIn;e.currentTarget.setAttribute('aria-pressed',countIn);padState()});
+function setMode(m){mode=m;if(whole)au.loop=m==='whole';for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode===m)}
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode)});
+/* the only intervention: two seconds after the section, once stops, loop goes back to the file's start */
+function check(){if(whole||!cur||au.paused)return;const T=fs+au.currentTime,E=cur.b+TAIL;
+  if(lastT<E&&T>=E){if(mode==='loop'){rewind();return}if(mode==='once'){au.pause();rewind();mark();return}}
+  lastT=T}
+au.addEventListener('timeupdate',check);
+au.addEventListener('ended',()=>{if(!whole&&mode==='whole'&&URLS.full){cur=null;title(null);loadWhole();go();return}mark()});
+au.addEventListener('play',mark);au.addEventListener('pause',mark);
+const tails={once:'then it stops',loop:'then it loops back',end:'then it plays on to the end',whole:'then on to the end and the whole song on loop'};
+function tick(){check();
+  const t=au.currentTime||0,T=fs+t;
+  if(whole&&au.duration){$('pf').style.width=(t/au.duration*100)+'%';$('pm').style.display='none';$('ck').textContent=fmt(t);
+    $('ns').innerHTML='<span class="state">▶ '+(mode==='whole'?'Whole song on loop':'Whole song')+'</span> · '+fmt(t)+' of '+fmt(SONG)}
+  else if(cur){$('pf').style.width=(T/SONG*100)+'%';$('pm').style.left=(cur.a/SONG*100)+'%';$('pm').style.display='block';$('ck').textContent=fmt(T);
+    if(au.paused&&t===0)$('ns').textContent='Ready: tap the pad to play.';
+    else if(T<cur.a){const c=T-(cur.a-cur.off),bar=Math.floor(c/(BEAT*4))+1,beat=Math.floor(c/BEAT)%4+1;
+      $('ns').innerHTML='<span class="state">Count-in · bar '+Math.min(Math.max(bar,1),4)+' of 4, beat '+Math.max(beat,1)+'</span>'}
+    else if(T<=cur.b+TAIL&&(T<=cur.b||mode==='once'||mode==='loop'))$('ns').innerHTML='<span class="state">● Section</span> · '+fmt(cur.a)+'–'+fmt(cur.b)+' · '+tails[mode];
+    else $('ns').innerHTML='<span class="state">▶ '+(au.ended?'End of the song':'Playing on to the end')+'</span> · song '+fmt(T)+' of '+fmt(SONG)}
+  requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
+function fromHash(){const r=byId(location.hash.slice(1));if(!r||!URLS[r.id])return;au.pause();load(r);
+  title(r);$('ns').textContent='Ready: tap the pad to play.';mark();$('p-'+r.id).scrollIntoView({block:'center'})}
+window.addEventListener('hashchange',fromHash);padState();
+{let s=null;try{s=localStorage.getItem('kyopass')}catch(e){}if(s)unlock(s)}
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&(cur||whole)){e.preventDefault();au.paused?(whole?go():play(cur)):au.pause()}});
+}
+</script>
+</body>
+</html>
