@@ -53,6 +53,12 @@ h1{font:800 clamp(32px,5vw,48px)/1.05 'Shippori Mincho',Georgia,serif;margin:0}
 .lock form{max-width:440px;width:100%;display:grid;gap:14px}.lock h2{font:800 34px/1.1 'Shippori Mincho',Georgia,serif;margin:0}.lock p{margin:0;color:var(--soft)}
 .lock input{min-height:56px;font:600 20px 'DM Sans',sans-serif;padding:0 16px;border-radius:12px;border:2px solid var(--ink);background:transparent;color:var(--ink)}
 .lock #lmsg{color:var(--verm);font-weight:600;min-height:24px}.load{margin:0;padding:8px max(4vw,16px);font-weight:600;color:var(--verm)}.pad.wait{opacity:.45}
+.tabs{grid-column:1/-1;display:flex;gap:8px}.tab{flex:1;min-height:48px;border-radius:12px;border:2px solid var(--ink);background:transparent;color:var(--ink);font:600 17px 'DM Sans',sans-serif;cursor:pointer}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg)}.tab:focus-visible{outline:3px solid var(--verm);outline-offset:3px}
+.deck{display:grid;gap:22px;padding:18px max(4vw,16px) 40px;max-width:1100px;margin:0 auto}.deck[hidden],.grid[hidden]{display:none}
+.sl{margin:0;display:grid;gap:10px}.sl .ph{aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:var(--panel)}.sl img{width:100%;height:100%;object-fit:cover;display:block}
+.dplay{min-height:56px;border-radius:14px;border:0;background:var(--ink);color:var(--bg);font:600 18px 'DM Sans',sans-serif;cursor:pointer;text-align:left;padding:0 18px}
+.dplay.live{background:var(--verm);color:#fff}.dplay.wait{opacity:.45}.dplay:focus-visible{outline:3px solid var(--verm);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.pad img{transition:none}}
 </style>
 </head>
@@ -72,13 +78,15 @@ h1{font:800 clamp(32px,5vw,48px)/1.05 'Shippori Mincho',Georgia,serif;margin:0}
   </div>
 </header>
 <p class="load" id="ld" aria-live="polite"></p>
-<div class="bar" aria-live="polite">
+<div class="bar">
+  <div class="tabs" role="tablist" aria-label="View"><button class="tab" role="tab" id="t-cues" aria-selected="true" aria-controls="g">Song cues</button><button class="tab" role="tab" id="t-deck" aria-selected="false" aria-controls="dk">Deck</button></div>
   <button class="stop" id="st" aria-label="Stop">■</button>
   <div class="now"><b id="nt">Pick a reel</b><span id="ns">Each clip starts 4 bars early so the artists can come in on time.</span></div>
   <div class="clock" id="ck">0:00</div>
   <div class="prog"><i id="pf"></i><em id="pm" style="left:0"></em></div>
 </div>
-<main class="grid" id="g"></main>
+<main class="grid" id="g" role="tabpanel" aria-labelledby="t-cues"></main>
+<section class="deck" id="dk" role="tabpanel" aria-labelledby="t-deck" hidden></section>
 <p class="foot">“Kyoto” by Prido and Lebo, final master. Every reel plays its own file straight through, so nothing skips. Connect the iPad to the speaker by Bluetooth, then tap a pad. Clips are for playback on set only.</p>
 <audio id="au" preload="none" playsinline></audio>
 <script>
@@ -98,22 +106,27 @@ const g=$('g'), au=$('au');
 g.innerHTML=R.map(r=>`<button class="pad" id="p-${r.id}" data-id="${r.id}" aria-label="Play reel ${r.n}, ${r.t}, ${fmt(r.a)} to ${fmt(r.b)}">
  <img src="img/${r.id}.jpg" alt="" loading="lazy">${r.d3?'<span class="d3">3D shot</span>':''}<span class="ic" aria-hidden="true">▶</span>
  <span class="t"><span class="n">Reel ${r.n}</span><span class="h">${r.t}</span><span class="s">${fmt(r.a)}–${fmt(r.b)} · ${r.p}</span></span></button>`).join('');
+const ORDER=['cover','idea','track','r01','r02','r03','check3d','r04','r05','r06','r07','r08','r09','r10','r11','r12','day','kit'];
+const SL=ORDER.map((s,i)=>({k:'d'+String(i+1).padStart(2,'0'),r:R.find(r=>r.id===s)}));
+$('dk').innerHTML=SL.map(s=>`<figure class="sl"><div class="ph"><img id="i-${s.k}" alt="Deck slide ${+s.k.slice(1)}${s.r?', reel '+s.r.n+', '+s.r.t:''}"></div>${s.r?`<button class="dplay" id="dp-${s.r.id}" data-id="${s.r.id}">▶ Play reel ${s.r.n} · ${fmt(s.r.a)}–${fmt(s.r.b)}</button>`:''}</figure>`).join('');
+function showTab(t){const deck=t==='deck';$('g').hidden=deck;$('dk').hidden=!deck;$('t-cues').setAttribute('aria-selected',!deck);$('t-deck').setAttribute('aria-selected',deck)}
+$('t-cues').addEventListener('click',()=>showTab('cues'));$('t-deck').addEventListener('click',()=>showTab('deck'));
 /* songs arrive scrambled; the passcode unlocks them in the browser and they stay in memory */
 const SALT='kyoto-walkden-2026',ITER=200000,URLS={},te=new TextEncoder();let KEY=null;
 async function derive(p){const b=await crypto.subtle.importKey('raw',te.encode(p),{name:'PBKDF2'},false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt:te.encode(SALT),iterations:ITER,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['decrypt'])}
 async function grab(n){const r=await fetch('enc/'+n+'.bin');if(!r.ok)throw new Error('HTTP '+r.status);const u=new Uint8Array(await r.arrayBuffer());
   return crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},KEY,u.slice(12))}
-function padState(){for(const r of R)$('p-'+r.id).classList.toggle('wait',!URLS[r.id+(countIn?'':'_go')])}
+function padState(){for(const r of R){const w=!URLS[r.id+(countIn?'':'_go')];$('p-'+r.id).classList.toggle('wait',w);$('dp-'+r.id).classList.toggle('wait',w)}}
 async function unlock(p){$('lmsg').textContent='Checking…';
   try{KEY=await derive(p);if(new TextDecoder().decode(await grab('check'))!=='ok')throw new Error('bad')}
   catch(e){KEY=null;$('lmsg').textContent=String(e&&e.message).indexOf('HTTP')===0||e instanceof TypeError?'Could not reach the songs. Check your signal and try again.':'That passcode is not right.';return}
   try{localStorage.setItem('kyopass',p)}catch(e){}
   $('lock').hidden=true;loadAll()}
-async function loadAll(){const q=R.map(r=>r.id).concat(['full'],R.map(r=>r.id+'_go')),total=q.length;let done=0;
-  const show=()=>{$('ld').textContent=done<total?'Loading songs onto the iPad: '+done+' of '+total+'. Keep this page open.':'All songs loaded. They keep playing even if your signal drops.'};show();
+async function loadAll(){const q=R.map(r=>r.id).concat(['full'],SL.map(s=>s.k),R.map(r=>r.id+'_go')),total=q.length;let done=0;
+  const show=()=>{$('ld').textContent=done<total?'Loading songs and deck onto the iPad: '+done+' of '+total+'. Keep this page open.':'All songs and the deck loaded. They keep working even if your signal drops.'};show();
   async function worker(){while(q.length){const n=q.shift();
-    for(let a=0;a<4&&!URLS[n];a++){try{URLS[n]=URL.createObjectURL(new Blob([await grab(n)],{type:'audio/mpeg'}))}catch(e){await new Promise(r=>setTimeout(r,2000))}}
+    for(let a=0;a<4&&!URLS[n];a++){try{URLS[n]=URL.createObjectURL(new Blob([await grab(n)],{type:n[0]==='d'?'image/jpeg':'audio/mpeg'}));if(n[0]==='d')$('i-'+n).src=URLS[n]}catch(e){await new Promise(r=>setTimeout(r,2000))}}
     done++;show();padState();if(location.hash.slice(1)===n&&!cur)fromHash()}}
   await Promise.all([worker(),worker()])}
 $('lf').addEventListener('submit',e=>{e.preventDefault();unlock($('pw').value.trim().toLowerCase())});
@@ -124,7 +137,8 @@ const SONG=351.1, TAIL=2;
    file's 0:00 two seconds after the section ends; Play to the end just keeps going. */
 const byId=id=>R.find(r=>r.id===id);
 const ciKey=()=>countIn?'1':'0';
-function mark(){for(const r of R){const el=$('p-'+r.id),on=!whole&&cur===r;el.classList.toggle('live',on&&!au.paused);el.classList.toggle('cue',on&&au.paused);el.querySelector('.ic').textContent=(on&&!au.paused)?'❚❚':'▶'}}
+function mark(){for(const r of R){const el=$('p-'+r.id),on=!whole&&cur===r,live=on&&!au.paused,d=$('dp-'+r.id);el.classList.toggle('live',live);el.classList.toggle('cue',on&&au.paused);el.querySelector('.ic').textContent=live?'❚❚':'▶';
+  d.classList.toggle('live',live);d.textContent=(live?'❚❚ Pause reel ':'▶ Play reel ')+r.n+' · '+fmt(r.a)+'–'+fmt(r.b)}}
 function title(r){$('nt').textContent=r?'Reel '+r.n+' · '+r.t:'Whole song'}
 function load(r){const k=r.id+(countIn?'':'_go');if(!URLS[k]){$('ns').textContent='Reel '+r.n+' is still loading. Try again in a moment.';return false}
   cur=r;whole=false;au.loop=false;fs=countIn?r.a-r.off:r.a;lastT=fs;au.dataset.id=r.id;au.dataset.ci=ciKey();au.dataset.key=k;au.src=URLS[k];return true}
@@ -138,8 +152,9 @@ function play(r){
   else if(au.ended)rewind();
   else lastT=fs+au.currentTime;
   title(r);go()}
-g.addEventListener('click',e=>{const b=e.target.closest('.pad');if(!b)return;const r=byId(b.dataset.id);
-  if(!whole&&cur===r&&!au.paused){au.pause()}else{play(r)};mark()});
+function tap(r){if(!whole&&cur===r&&!au.paused){au.pause()}else{play(r)};mark()}
+g.addEventListener('click',e=>{const b=e.target.closest('.pad');if(b)tap(byId(b.dataset.id))});
+$('dk').addEventListener('click',e=>{const b=e.target.closest('.dplay');if(b)tap(byId(b.dataset.id))});
 $('wh').addEventListener('click',()=>{if(!URLS.full){$('ns').textContent='The whole song is still loading.';return}setMode('whole');au.pause();cur=null;title(null);loadWhole();go()});
 $('st').addEventListener('click',()=>{au.pause();rewind();mark()});
 $('ci').addEventListener('click',e=>{countIn=!countIn;e.currentTarget.setAttribute('aria-pressed',countIn);padState()});
